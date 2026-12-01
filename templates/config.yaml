@@ -144,6 +144,9 @@ data:
         {{- if hasKey .Values "passthroughAuth" }}
         passthrough_auth          =   {{ .Values.passthroughAuth | quote }}
         {{- end }}
+        {{- if hasKey .Values "passthroughAuthDebounceDelay" }}
+        passthrough_auth_debounce_delay = {{ include "pgdog.intval" .Values.passthroughAuthDebounceDelay }}
+        {{- end }}
         {{- if hasKey .Values "connectTimeout" }}
         connect_timeout           =   {{ include "pgdog.intval" .Values.connectTimeout }}
         {{- end }}
@@ -155,6 +158,9 @@ data:
         {{- end }}
         {{- if hasKey .Values "queryTimeout" }}
         query_timeout             =   {{ include "pgdog.intval" .Values.queryTimeout }}
+        {{- end }}
+        {{- if hasKey .Values "queryCancellationTimeout" }}
+        query_cancellation_timeout = {{ include "pgdog.intval" .Values.queryCancellationTimeout }}
         {{- end }}
         {{- if hasKey .Values "clientIdleInTransactionTimeout" }}
         client_idle_in_transaction_timeout =   {{ include "pgdog.intval" .Values.clientIdleInTransactionTimeout }}
@@ -197,6 +203,9 @@ data:
         {{- if hasKey .Values "reshardingParallelCopies" }}
         resharding_parallel_copies =   {{ include "pgdog.intval" .Values.reshardingParallelCopies }}
         {{- end }}
+        {{- if hasKey .Values "reshardingParallelWithinTableCopies" }}
+        resharding_parallel_within_table_copies = {{ include "pgdog.intval" .Values.reshardingParallelWithinTableCopies }}
+        {{- end }}
         {{- if hasKey .Values "reshardingCopyRetryMaxAttempts" }}
         resharding_copy_retry_max_attempts =   {{ include "pgdog.intval" .Values.reshardingCopyRetryMaxAttempts }}
         {{- end }}
@@ -226,6 +235,9 @@ data:
         {{- end }}
         {{- if hasKey .Values "authType" }}
         auth_type                 =   {{ .Values.authType | quote }}
+        {{- end }}
+        {{- if hasKey .Values "authTokenCacheSize" }}
+        auth_token_cache_size     =   {{ include "pgdog.intval" .Values.authTokenCacheSize }}
         {{- end }}
         {{- /* Unset disables STS client authentication. */}}
         {{- with .Values.stsServerId }}
@@ -309,9 +321,6 @@ data:
         {{- if hasKey .Values "cutoverTimeoutAction" }}
         cutover_timeout_action    =   {{ .Values.cutoverTimeoutAction | quote }}
         {{- end }}
-        {{- if hasKey .Values "cutoverSaveConfig" }}
-        cutover_save_config       =   {{ .Values.cutoverSaveConfig }}
-        {{- end }}
 
         {{- range .Values.databases }}
         [[databases]]
@@ -358,6 +367,12 @@ data:
         {{- end }}
         {{- if hasKey . "reshardingOnly" }}
         resharding_only = {{ .reshardingOnly }}
+        {{- end }}
+        {{- if hasKey . "labels" }}
+        labels = [{{ range $i, $label := .labels }}{{ if $i }}, {{ end }}{{ $label | quote }}{{ end }}]
+        {{- end }}
+        {{- if hasKey . "labelRequired" }}
+        label_required = {{ .labelRequired }}
         {{- end }}
         {{- if hasKey . "lbWeight" }}
         lb_weight = {{ include "pgdog.intval" .lbWeight }}
@@ -410,6 +425,9 @@ data:
         database = {{ .database | quote }}
         {{- if hasKey . "name" }}
         name = {{ .name | quote }}
+        {{- end }}
+        {{- if hasKey . "prefix" }}
+        prefix = {{ .prefix }}
         {{- end }}
         column = {{ .column | quote }}
         {{- with .dataType }}
@@ -535,6 +553,26 @@ data:
         {{- if hasKey .Values.qos "maxEntries" }}
         max_entries = {{ include "pgdog.intval" .Values.qos.maxEntries }}
         {{- end }}
+        {{- if hasKey .Values.qos "writeBackoffDelay" }}
+        write_backoff_delay = {{ include "pgdog.intval" .Values.qos.writeBackoffDelay }}
+        {{- end }}
+        {{- if hasKey .Values.qos "writeBackoffDelayJitter" }}
+        write_backoff_delay_jitter = {{ include "pgdog.intval" .Values.qos.writeBackoffDelayJitter }}
+        {{- end }}
+        {{- if hasKey .Values.qos "writeBackoffQueueSize" }}
+        write_backoff_queue_size = {{ include "pgdog.intval" .Values.qos.writeBackoffQueueSize }}
+        {{- end }}
+        {{- with .Values.qos.unit }}
+        [qos.unit]
+        regex = {{ required "qos.unit.regex is required" .regex | quote }}
+        template = {{ required "qos.unit.template is required" .template | quote }}
+        {{- if hasKey . "regexSizeLimit" }}
+        regex_size_limit = {{ include "pgdog.intval" .regexSizeLimit }}
+        {{- end }}
+        {{- if hasKey . "maxUnitLength" }}
+        max_unit_length = {{ include "pgdog.intval" .maxUnitLength }}
+        {{- end }}
+        {{- end }}
         {{- end }}
 
         {{- with .Values.queryStats }}
@@ -571,6 +609,9 @@ data:
         {{- with .Values.control }}
         {{- if .enabled }}
         [control]
+        {{- if hasKey . "required" }}
+        required = {{ .required }}
+        {{- end }}
         {{- if .endpoint }}
         endpoint = {{ .endpoint | quote }}
         {{- end }}
@@ -586,17 +627,14 @@ data:
         {{- if hasKey . "activeQueriesInterval" }}
         active_queries_interval = {{ include "pgdog.intval" .activeQueriesInterval }}
         {{- end }}
-        {{- if hasKey . "errorsInterval" }}
-        errors_interval = {{ include "pgdog.intval" .errorsInterval }}
-        {{- end }}
         {{- if hasKey . "requestTimeout" }}
         request_timeout = {{ include "pgdog.intval" .requestTimeout }}
         {{- end }}
-        {{- if hasKey . "queryTimingsChunkSize" }}
-        query_timings_chunk_size = {{ include "pgdog.intval" .queryTimingsChunkSize }}
+        {{- if hasKey . "configRefreshInterval" }}
+        config_refresh_interval = {{ include "pgdog.intval" .configRefreshInterval }}
         {{- end }}
-        {{- if hasKey . "queryTimingsNewQueryQueueSize" }}
-        query_timings_new_query_queue_size = {{ include "pgdog.intval" .queryTimingsNewQueryQueueSize }}
+        {{- if hasKey . "taskUpdatesInterval" }}
+        task_updates_interval = {{ include "pgdog.intval" .taskUpdatesInterval }}
         {{- end }}
         {{- end }}
         {{- end }}
@@ -618,11 +656,51 @@ data:
         {{- if hasKey .Values.rewrite "nonDeterministicFunctions" }}
         non_deterministic_functions = {{ .Values.rewrite.nonDeterministicFunctions | quote }}
         {{- end }}
+        {{- if hasKey .Values.rewrite "subqueries" }}
+        subqueries = {{ .Values.rewrite.subqueries | quote }}
+        {{- end }}
+        {{- end }}
+
+        {{- with .Values.resharding }}
+        [resharding]
+        {{- if hasKey . "postDataValidation" }}
+        post_data_validation = {{ .postDataValidation | quote }}
+        {{- end }}
+        {{- if hasKey . "twoPcCleanupTimeout" }}
+        two_pc_cleanup_timeout = {{ include "pgdog.intval" .twoPcCleanupTimeout }}
+        {{- end }}
         {{- end }}
 
         {{- if .Values.multiTenant }}
         [multi_tenant]
         column = {{ .Values.multiTenant.column | quote }}
+        {{- end }}
+
+        {{- with .Values.vault }}
+        [vault]
+        url = {{ required "vault.url is required" .url | quote }}
+        auth_method = {{ required "vault.authMethod is required" .authMethod | quote }}
+        {{- if .authMount }}
+        auth_mount = {{ .authMount | quote }}
+        {{- end }}
+        {{- if .namespace }}
+        namespace = {{ .namespace | quote }}
+        {{- end }}
+        {{- if .kubernetesRole }}
+        kubernetes_role = {{ .kubernetesRole | quote }}
+        {{- end }}
+        {{- if .kubernetesJwtPath }}
+        kubernetes_jwt_path = {{ .kubernetesJwtPath | quote }}
+        {{- end }}
+        {{- if .approleRoleId }}
+        approle_role_id = {{ .approleRoleId | quote }}
+        {{- end }}
+        {{- if .approleSecretIdFile }}
+        approle_secret_id_file = {{ .approleSecretIdFile | quote }}
+        {{- end }}
+        {{- if hasKey . "clientTokenTtl" }}
+        client_token_ttl = {{ include "pgdog.intval" .clientTokenTtl }}
+        {{- end }}
         {{- end }}
 
         {{- if .Values.otel }}
@@ -638,6 +716,9 @@ data:
         {{- end }}
         {{- if hasKey .Values.otel "pushInterval" }}
         push_interval = {{ include "pgdog.intval" .Values.otel.pushInterval }}
+        {{- end }}
+        {{- if hasKey .Values.otel "temporality" }}
+        temporality = {{ .Values.otel.temporality | quote }}
         {{- end }}
         {{- if hasKey .Values.otel "headers" }}
         [otel.headers]

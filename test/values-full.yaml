@@ -26,6 +26,7 @@ loadSchema: auto
 mirrorQueue: 256
 mirrorExposure: 1.0
 authType: scram
+authTokenCacheSize: 2000
 crossShardDisabled: false
 dnsTtl: 30_000
 pubSubChannelSize: 1024
@@ -92,10 +93,13 @@ databases:
     shard: 1
 
 users:
-  - username: app_user
+  - name: app_user
+    database: primary
     password: secret123
-    poolMode: transaction
-  - username: admin_user
+    poolerMode: transaction
+    readWriteSplit: exclude_primary
+  - name: admin_user
+    database: primary
     password: admin123
 
 shardedTables:
